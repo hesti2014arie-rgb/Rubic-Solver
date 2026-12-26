@@ -1,4 +1,4 @@
-name: Build Kubus Solver
+name: Build APK
 on:
   push:
   workflow_dispatch:
@@ -8,7 +8,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Unzip project
-        run: unzip -o KubusSolver.zip
+        run: |
+          shopt -s nullglob nocaseglob
+          zips=(*.zip)
+          if [ ${#zips[@]} -ne 1 ]; then
+            echo "Harus ada tepat 1 file zip di halaman utama repo. Ditemukan: ${zips[*]}"
+            exit 1
+          fi
+          unzip -o "${zips[0]}" -d src
+          settings=$(find src -name settings.gradle.kts -not -path '*/__MACOSX/*' | head -n 1)
+          if [ -z "$settings" ]; then
+            echo "settings.gradle.kts tidak ada di dalam zip"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$settings")" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -17,8 +30,8 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Build APK
-        run: gradle -p KubusSolver assembleDebug --no-daemon
+        run: gradle -p "$PROJECT_DIR" assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: KubusSolver-apk
-          path: KubusSolver/app/build/outputs/apk/debug/app-debug.apk
+          name: apk
+          path: src/**/build/outputs/apk/debug/*.apk
